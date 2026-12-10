@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Assembling an ONNX Runtime SDK
 
 The `onnxrt` subpackage links against ONNX Runtime through cgo. The default build
