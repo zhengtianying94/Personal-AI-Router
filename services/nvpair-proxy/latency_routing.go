@@ -116,6 +116,38 @@ func (lr *latencyRouter) decide(ctx context.Context, candidates []candidate, pro
 	return decision
 }
 
+// reserveHead claims capacity on head without re-picking by load.
+//
+// reserveCandidate chooses the least-loaded node, which would discard a latency
+// ordering that deliberately put a busier-but-faster node first. When latency
+// routing has already decided, the head is the choice; this only keeps the burst
+// accounting (and the generation that makes release safe) intact.
+func (p *Proxy) reserveHead(f *facade, candidates []candidate) ([]candidate, reservation) {
+	if len(candidates) == 0 {
+		return candidates, reservation{}
+	}
+	if selectedID := f.SelectedID(); selectedID != "" {
+		for _, cand := range candidates {
+			if cand.id == selectedID {
+				return candidates, reservation{}
+			}
+		}
+	}
+
+	p.priorityMu.Lock()
+	defer p.priorityMu.Unlock()
+	if p.priorityReservations == nil {
+		p.priorityReservations = make(map[string]int)
+	}
+	head := candidates[0]
+	p.priorityReservations[head.id]++
+	return candidates, reservation{
+		nodeID:     head.id,
+		generation: p.appliedPriorityGeneration,
+		held:       true,
+	}
+}
+
 // SetLatencyRouter installs the optional finish-time router. It must be called
 // before any facade serves; a nil router disables the feature.
 func (p *Proxy) SetLatencyRouter(router *latencyRouter) {

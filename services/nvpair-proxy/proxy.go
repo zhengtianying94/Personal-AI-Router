@@ -1278,16 +1278,24 @@ func (f *facade) handleHTTP(w http.ResponseWriter, r *http.Request) {
 	)
 	// Latency routing only reorders, and only when it was configured: a failed
 	// prediction leaves the candidate list exactly as the scheduler ordered it.
+	// When it did reorder, the head is this request's choice, so the reservation
+	// takes that node instead of re-picking the least-loaded one.
+	latencyChose := false
 	if p.latency != nil && isInf && model != "" {
 		if decision := p.latency.decide(r.Context(), candidates, promptOf(bodyBytes)); decision.changed {
 			candidates = decision.candidates
+			latencyChose = true
 			if decision.ledgerID != 0 {
 				defer p.latency.finish(decision.node, decision.ledgerID)
 			}
 		}
 	}
 	if isInf && model != "" {
-		candidates, held = p.reserveCandidate(f, candidates)
+		if latencyChose {
+			candidates, held = p.reserveHead(f, candidates)
+		} else {
+			candidates, held = p.reserveCandidate(f, candidates)
+		}
 	}
 	// Released exactly once, whichever way the request ends: normal unwind,
 	// client disconnect, or an early return below. Without this a node stays

@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"nvpair-latency-prediction/latency-prediction/placement"
+	"nvpair-shared/schedulerwire"
 )
 
 // stubPredictor returns a fixed bucket, or an error when err is set.
@@ -173,4 +174,23 @@ func TestPromptOf(t *testing.T) {
 	for body, want := range cases {
 		require.Equal(t, want, promptOf([]byte(body)), "body %s", body)
 	}
+}
+
+func TestReserveHead_TakesTheGivenOrderDespiteLoad(t *testing.T) {
+	proxy := prProxy(t)
+	f := proxy.soleFacade()
+	applySnapshot(proxy, schedulerwire.Priority{
+		Nodes: []string{"busy-but-fast", "idle-but-slow"},
+		Ranks: []schedulerwire.NodeRank{
+			{ID: "busy-but-fast", Pending: 9, GPUPressure: 3},
+			{ID: "idle-but-slow", Pending: 0, GPUPressure: 0, Rank: 1},
+		},
+	})
+	candidates := candidatesFor("busy-but-fast", "idle-but-slow")
+
+	got, held := proxy.reserveHead(f, candidates)
+	require.Equal(t, "busy-but-fast", got[0].id, "the latency order must survive load comparison")
+	require.True(t, held.held)
+	require.Equal(t, 1, reservationCount(proxy, "busy-but-fast"))
+	require.Equal(t, 0, reservationCount(proxy, "idle-but-slow"))
 }
