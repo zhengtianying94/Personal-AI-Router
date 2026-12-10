@@ -154,6 +154,18 @@ func (s *Selector) Order(candidates []string, decodeTokens float64, now time.Tim
 	return order, nil
 }
 
+// Profile returns the profile registered for node, and whether there is one.
+func (s *Selector) Profile(node string) Profile {
+	if s == nil {
+		return Profile{}
+	}
+	profile, ok := s.profiles[node]
+	if !ok {
+		return Profile{}
+	}
+	return profile
+}
+
 // Estimates returns the same order as Order together with the predicted finish
 // time of each candidate, which the caller records to reserve capacity.
 func (s *Selector) Estimates(candidates []string, decodeTokens float64, now time.Time) ([]Estimate, error) {

@@ -22,6 +22,10 @@ import (
 func main() {
 	ipcPath := flag.String("ipc", "", "IPC endpoint: Unix domain socket path or Windows named pipe (default: stdin/stdout)")
 	clusterDir := flag.String("cluster-dir", "", "cluster trust directory (node.crt/key + trusted pins); enables the LAN mTLS inference ingress when this node is clustered")
+	latencyProfiles := flag.String("latency-profiles", "", "JSON file of per-node decode profiles; enables finish-time routing (needs an -tags onnxrt build)")
+	latencyModel := flag.String("latency-model", "", "path to the exported decode_len.onnx used for finish-time routing")
+	latencyVocab := flag.String("latency-vocab", "", "path to the vocab.txt the decode model was exported with")
+	latencyLib := flag.String("latency-lib", "", "path to the ONNX Runtime shared library")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	resolveLevel := applog.RegisterFlag(nil, slog.LevelInfo)
 	flag.Parse()
@@ -71,6 +75,31 @@ func main() {
 
 	codec := NewCodec(transport)
 	proxy := NewProxy(codec)
+	// Finish-time routing is opt-in. Each of the three model paths and the
+	// profiles file has to be supplied; when any is missing the proxy logs why and
+	// keeps the scheduler-priority ordering, so a misconfiguration degrades rather
+	// than fails the data plane.
+	if *latencyProfiles != "" {
+		centers, centersErr := latencyCentersFor(*latencyModel)
+		switch {
+		case centersErr != nil:
+			slog.Warn("latency routing disabled: cannot read bucket centers",
+				"model", *latencyModel, "err", centersErr)
+		case *latencyVocab == "" || *latencyLib == "":
+			slog.Warn("latency routing disabled: --latency-vocab and --latency-lib are required",
+				"vocab", *latencyVocab, "lib", *latencyLib)
+		default:
+			router, err := newLatencyRouterFromConfig(*latencyModel, *latencyVocab,
+				*latencyLib, *latencyProfiles, centers)
+			if err != nil {
+				slog.Warn("latency routing disabled", "err", err)
+				break
+			}
+			proxy.SetLatencyRouter(router)
+			slog.Info("finish-time routing enabled", "profiles", *latencyProfiles,
+				"buckets", len(centers))
+		}
+	}
 	// Open a live view of this node's cluster mTLS trust fabric. While unclustered
 	// the proxy serves only the loopback plaintext personality; once this node is
 	// a member the same listener also serves the pin-gated LAN mTLS ingress, and

@@ -394,6 +394,11 @@ type Proxy struct {
 	priorityGPUPressure  map[string]int
 	priorityReservations map[string]int
 
+	// latency is the optional per-request finish-time router. nil (the default)
+	// keeps the existing scheduler-priority ordering untouched; it is set once at
+	// startup, before any facade serves, so reads need no lock.
+	latency *latencyRouter
+
 	// appliedPriorityGeneration is the newest snapshot generation applied, so a
 	// redelivered or superseded one cannot clear reservations twice. See
 	// SetPrioritySnapshot.
@@ -1271,6 +1276,16 @@ func (f *facade) handleHTTP(w http.ResponseWriter, r *http.Request) {
 		resMu sync.Mutex
 		held  reservation
 	)
+	// Latency routing only reorders, and only when it was configured: a failed
+	// prediction leaves the candidate list exactly as the scheduler ordered it.
+	if p.latency != nil && isInf && model != "" {
+		if decision := p.latency.decide(r.Context(), candidates, promptOf(bodyBytes)); decision.changed {
+			candidates = decision.candidates
+			if decision.ledgerID != 0 {
+				defer p.latency.finish(decision.node, decision.ledgerID)
+			}
+		}
+	}
 	if isInf && model != "" {
 		candidates, held = p.reserveCandidate(f, candidates)
 	}
