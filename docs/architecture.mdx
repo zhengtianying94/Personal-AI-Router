@@ -345,6 +345,14 @@ Manual selection is a proxy capability that neither front end uses. The desktop
 application and the terminal interface both render routing state and let the
 scheduler decide, so automatic routing is the only case PAIR produces.
 
+An **opt-in** per-request reordering sits inside step 2. With `--latency-profiles`
+and an `onnxrt` build, the proxy predicts how long this request will decode and
+orders *its own* candidates by expected finish time, using the time its
+already-dispatched requests still need instead of their count. Nodes the proxy has
+no profile for keep their scheduler position behind the ranked ones, a failed
+prediction leaves the order untouched, and with the flag unset the order above is
+exactly what runs.
+
 <Note>
 A pin cannot override model eligibility. If the pinned node does not advertise
 the requested model, automatic ordering continues among the advertised owners.

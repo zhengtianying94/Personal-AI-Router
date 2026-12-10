@@ -24,6 +24,16 @@ process's own. What it owns beyond those events is the choice of *which
 advertised owner receives this request*, and the local accounting that makes
 that choice good under bursts.
 
+**Opt-in finish-time reordering.** When `--latency-profiles`, `--latency-model`,
+`--latency-vocab`, and `--latency-lib` are all supplied *and* the binary is built
+with `-tags onnxrt`, the proxy predicts the request's decode length once and
+orders that request's candidates by expected finish time
+(`avail + loading + prefill + decode`). It only reorders: the scheduler still
+supplies the baseline order, unranked nodes keep their relative position behind
+the ranked ones, prediction failures leave the order untouched, and the
+reservation and failover semantics below are unchanged. Without those inputs the
+feature is off and this section's existing behaviour is exactly what runs.
+
 ### 1.1 What a caller is promised
 
 The proxy aims to get every inference request **started** on some node that can

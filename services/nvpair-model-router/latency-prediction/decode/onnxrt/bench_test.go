@@ -7,7 +7,6 @@ package onnxrt_test
 
 import (
 	"context"
-	"os"
 	"sync"
 	"testing"
 
@@ -21,22 +20,6 @@ var (
 	benchInitOnce sync.Once
 	benchInitErr  error
 )
-
-func benchPaths(tb testing.TB) (string, string, string) {
-	tb.Helper()
-	model := exportDir + "/decode_len.onnx"
-	vocab := testdataDir + "/vocab.txt"
-	lib := os.Getenv("ONNXRUNTIME_LIB")
-	if lib == "" {
-		lib = os.Getenv("HOME") + "/.local/onnxruntime/lib/libonnxruntime.dylib"
-	}
-	for _, p := range []string{model, vocab, lib} {
-		if _, err := os.Stat(p); err != nil {
-			tb.Skipf("export artifacts unavailable: %v", err)
-		}
-	}
-	return model, vocab, lib
-}
 
 // ensureEnvironment initialises ONNX Runtime once per test binary through the
 // package's own constructor, because the environment is process-global.
@@ -80,9 +63,9 @@ func benchInputs(tb testing.TB, vocab string) ([]int64, []int64, ort.Shape) {
 // BenchmarkClassifier_PredictBucket measures the whole per-request path, which
 // is what the routing budget cares about.
 func BenchmarkClassifier_PredictBucket(b *testing.B) {
-	model, vocab, lib := benchPaths(b)
+	model, vocab, lib := requireSDK(b)
 	classifier, err := onnxrt.NewClassifier(onnxrt.Config{
-		ModelPath: model, VocabularyPath: vocab, LibraryPath: lib,
+		ModelPath: model, VocabularyPath: vocab, LibraryPath: lib, NBuckets: 5,
 	})
 	if err != nil {
 		b.Fatalf("NewClassifier: %v", err)
@@ -103,7 +86,7 @@ func BenchmarkClassifier_PredictBucket(b *testing.B) {
 // BenchmarkDynamicSessionLifecycle measures "create a session, run it, destroy
 // it" so the pool decision is made on numbers.
 func BenchmarkDynamicSessionLifecycle(b *testing.B) {
-	model, vocab, lib := benchPaths(b)
+	model, vocab, lib := requireSDK(b)
 	ort.SetSharedLibraryPath(lib)
 	ensureEnvironment(b, model, vocab, lib)
 	ids64, mask64, shape := benchInputs(b, vocab)
@@ -118,7 +101,7 @@ func BenchmarkDynamicSessionLifecycle(b *testing.B) {
 // BenchmarkDynamicSessionReused measures the same work with one session, which
 // is what a pool would give the request path.
 func BenchmarkDynamicSessionReused(b *testing.B) {
-	model, vocab, lib := benchPaths(b)
+	model, vocab, lib := requireSDK(b)
 	ort.SetSharedLibraryPath(lib)
 	ensureEnvironment(b, model, vocab, lib)
 	ids64, mask64, shape := benchInputs(b, vocab)

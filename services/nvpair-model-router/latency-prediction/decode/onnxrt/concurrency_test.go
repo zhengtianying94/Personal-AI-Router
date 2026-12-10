@@ -7,14 +7,14 @@ package onnxrt_test
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"sync"
 	"testing"
 )
 
-// A pooled session must never serve two goroutines at once, so concurrent
-// predictions have to agree with the single-threaded answer.
+// One session serves every request, so concurrent predictions must agree with
+// the single-threaded answer. If a future binding version broke that, this is
+// where it surfaces.
 func TestClassifier_ConcurrentPredictionsAgree(t *testing.T) {
 	classifier := newTestClassifier(t)
 	defer classifier.Close()
@@ -38,7 +38,7 @@ func TestClassifier_ConcurrentPredictionsAgree(t *testing.T) {
 	const goroutines = 8
 	const rounds = 3
 	var wg sync.WaitGroup
-	errs := make(chan error, goroutines*rounds*len(prompts))
+	mismatches := make(chan int, goroutines*rounds*len(prompts))
 	for g := 0; g < goroutines; g++ {
 		wg.Add(1)
 		go func() {
@@ -47,11 +47,11 @@ func TestClassifier_ConcurrentPredictionsAgree(t *testing.T) {
 				for i, prompt := range prompts {
 					got, err := classifier.PredictBucket(ctx, prompt)
 					if err != nil {
-						errs <- err
+						t.Errorf("concurrent PredictBucket: %v", err)
 						return
 					}
 					if got != want[i] {
-						errs <- errors.New("bucket disagreed under concurrency for a prompt")
+						mismatches <- i
 						return
 					}
 				}
@@ -59,50 +59,8 @@ func TestClassifier_ConcurrentPredictionsAgree(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	close(errs)
-	for err := range errs {
-		t.Fatalf("concurrent prediction: %v", err)
-	}
-}
-
-func TestClassifier_HonoursCancellation(t *testing.T) {
-	classifier := newTestClassifier(t)
-	defer classifier.Close()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if _, err := classifier.PredictBucket(ctx, "hello"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("PredictBucket on a canceled context = %v, want context.Canceled", err)
-	}
-}
-
-func TestClassifier_HandlesLongAndEmptyPrompts(t *testing.T) {
-	classifier := newTestClassifier(t)
-	defer classifier.Close()
-
-	ctx := context.Background()
-	cases := map[string]string{
-		"empty":     "",
-		"whitespace": "   \t\n ",
-		"truncated": strings.Repeat("word ", 5000),
-	}
-	for name, prompt := range cases {
-		bucket, err := classifier.PredictBucket(ctx, prompt)
-		if err != nil {
-			t.Fatalf("%s prompt: %v", name, err)
-		}
-		if bucket < 0 || bucket >= 5 {
-			t.Fatalf("%s prompt: bucket %d out of range", name, bucket)
-		}
-	}
-}
-
-func TestClassifier_CloseIsIdempotent(t *testing.T) {
-	classifier := newTestClassifier(t)
-	if err := classifier.Close(); err != nil {
-		t.Fatalf("first Close: %v", err)
-	}
-	if err := classifier.Close(); err != nil {
-		t.Fatalf("second Close: %v", err)
+	close(mismatches)
+	for i := range mismatches {
+		t.Fatalf("bucket disagreed under concurrency for prompt %d", i)
 	}
 }

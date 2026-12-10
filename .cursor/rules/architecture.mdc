@@ -90,6 +90,12 @@ inventory advertises the requested model. Manual selection, scheduler priority,
 reservations, and retryable failover operate inside that owner set. Empty or
 non-matching inventory is excluded, and no owner produces a local `502`.
 
+One proxy capability is opt-in and per request: with `--latency-profiles` (and an
+`onnxrt` build), the proxy predicts the request's decode length and reorders *that
+request's* candidates by expected finish time. It changes only the order the
+facades consider, never who owns ranking, the reservation accounting, or failover;
+with the flag unset nothing in this rule changes.
+
 ## Security
 
 `nvpair-cluster-manager` owns identity, pairing, trust, and membership. PAIR

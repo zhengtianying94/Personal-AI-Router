@@ -141,7 +141,7 @@ func latencyCentersFor(modelPath string) ([]int, error) {
 // latencyPredictorFactory builds a decode predictor for the given model
 // artifacts. It is only non-nil in a build that includes the ONNX adapter, so a
 // plain build reports that latency routing is unavailable instead of failing.
-var latencyPredictorFactory func(modelPath, vocabPath, libraryPath string) (decode.Predictor, error)
+var latencyPredictorFactory func(modelPath, vocabPath, libraryPath string, buckets int) (decode.Predictor, error)
 
 // newLatencyRouterFromConfig wires the three model paths and a profiles file.
 func newLatencyRouterFromConfig(modelPath, vocabPath, libraryPath, profilesPath string,
@@ -153,7 +153,7 @@ func newLatencyRouterFromConfig(modelPath, vocabPath, libraryPath, profilesPath 
 	if err != nil {
 		return nil, err
 	}
-	predictor, err := latencyPredictorFactory(modelPath, vocabPath, libraryPath)
+	predictor, err := latencyPredictorFactory(modelPath, vocabPath, libraryPath, len(centers))
 	if err != nil {
 		return nil, err
 	}

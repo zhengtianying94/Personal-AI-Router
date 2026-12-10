@@ -176,6 +176,13 @@ pressure 1 for invalid, missing, or stale data, then ranks by
 `pending + gpuPressure`, pressure, and UUID. Each proxy minimizes
 `pending + gpuPressure + localReservations` for capable nodes.
 
+Step 3 has one opt-in refinement, off unless `--latency-profiles` is supplied to
+an `onnxrt` build: the proxy predicts that request's decode length and reorders
+its own candidates by expected finish time (`avail + loading + prefill + decode`),
+treating already-dispatched work as remaining time. Nodes without a profile keep
+their scheduler position, a failed prediction leaves the order untouched, and the
+reservation accounting above is unchanged.
+
 ## Inference Demo
 
 A fixed sixty-second burst of synthetic traffic sent through the local proxies

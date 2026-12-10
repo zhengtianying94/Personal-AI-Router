@@ -20,7 +20,12 @@ chooses the least-busy capable node; its existing failover walks the remaining
 candidates.
 
 It is a **policy component**, not a data plane: it never sees inference traffic,
-never talks to the proxies directly, and owns no durable state. The initial policy
+never talks to the proxies directly, and owns no durable state. This order is the
+default every proxy applies; a proxy may additionally reorder *its own request's*
+candidates by predicted finish time when latency routing is configured (an opt-in
+proxy flag), which the scheduler neither sees nor needs to.
+
+The initial policy
 uses a deliberately coarse, smoothed GPU signal; richer policies such as VRAM
 capacity, model locality, latency, and affinity can grow later behind the same
 "emit an ordered list" contract.

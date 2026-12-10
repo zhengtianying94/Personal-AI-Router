@@ -41,6 +41,14 @@ missing, or older-than-10-second telemetry as neutral pressure 1, and ranks by
 Each facade chooses with `pending + gpuPressure + localReservations`, so
 concurrent bursts do not wait for workload feedback.
 
+**Opt-in finish-time reordering.** With `--latency-profiles` (and
+`--latency-model`/`--latency-vocab`/`--latency-lib`, in an `onnxrt` build) the
+proxy predicts the request's decode length once and reorders that request's own
+candidates by expected finish time before the reservation above runs. It only
+reorders: unprofiled nodes keep their scheduler position behind the ranked ones, a
+failed prediction leaves the order untouched, and with the flag unset none of the
+above changes. A tagless build reports the feature unavailable instead of failing.
+
 Those reservations are **process-wide, shared by every facade**. Two facades
 bursting at once compete for the same node's GPU, so a dispatch through either
 must be visible to the other; this is the reason the engines share one process.

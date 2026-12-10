@@ -7,19 +7,18 @@
 //
 // The real implementation needs cgo and an ONNX Runtime SDK, so it is behind the
 // "onnxrt" build tag. Without the tag this stub keeps the package buildable and
-// reports the tag in its error, so a default build never silently lacks the
+// reports the missing tag, so a default build never silently lacks the
 // classifier.
 package onnxrt
 
 import (
 	"context"
-	"errors"
 
 	"nvpair-latency-prediction/latency-prediction/decode"
 )
 
-// ErrBuildTagMissing reports that the binary was built without the onnxrt tag.
-var ErrBuildTagMissing = errors.New("onnxrt: built without the 'onnxrt' build tag")
+// Enabled reports whether this build includes the ONNX classifier.
+const Enabled = false
 
 // Classifier is a placeholder in builds that exclude the cgo implementation.
 type Classifier struct{}

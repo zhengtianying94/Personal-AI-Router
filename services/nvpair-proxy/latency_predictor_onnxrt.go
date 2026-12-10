@@ -14,11 +14,12 @@ import (
 // an -tags onnxrt build. A plain build leaves latencyPredictorFactory nil, so the
 // feature reports itself unavailable instead of pulling cgo into every build.
 func init() {
-	latencyPredictorFactory = func(modelPath, vocabPath, libraryPath string) (decode.Predictor, error) {
+	latencyPredictorFactory = func(modelPath, vocabPath, libraryPath string, buckets int) (decode.Predictor, error) {
 		return onnxrt.NewClassifier(onnxrt.Config{
 			ModelPath:      modelPath,
 			VocabularyPath: vocabPath,
 			LibraryPath:    libraryPath,
+			NBuckets:       buckets,
 		})
 	}
 }
