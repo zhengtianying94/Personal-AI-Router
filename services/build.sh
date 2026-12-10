@@ -195,12 +195,31 @@ cp "$DISPATCHER_SRC/inference-dispatcher"          "$BIN_OUT/inference-dispatche
 # runs every default path; the proxy logs that the feature is unavailable.
 if [ -n "${NVPAIR_ONNXRUNTIME_DIR:-}" ] && [ -n "${NVPAIR_DECODE_MODEL_DIR:-}" ]; then
   echo "Staging ONNX Runtime and decode-model assets"
-  mkdir -p "$BIN_OUT/onnxruntime"
-  cp "$NVPAIR_ONNXRUNTIME_DIR"/lib/libonnxruntime* "$BIN_OUT/onnxruntime/" 2>/dev/null || \
-    cp "$NVPAIR_ONNXRUNTIME_DIR"/lib/onnxruntime.dll "$BIN_OUT/onnxruntime/"
-  cp "$NVPAIR_DECODE_MODEL_DIR/decode_len.onnx"     "$BIN_OUT/onnxruntime/"
-  cp "$NVPAIR_DECODE_MODEL_DIR/vocab.txt"           "$BIN_OUT/onnxruntime/"
-  cp "$NVPAIR_DECODE_MODEL_DIR/metadata.json"       "$BIN_OUT/onnxruntime/"
+  ONNX_OUT="$BIN_OUT/onnxruntime"
+  mkdir -p "$ONNX_OUT"
+
+  # macOS and Linux ship libonnxruntime.<ext>; Windows ships onnxruntime.dll.
+  copied=0
+  for candidate in "$NVPAIR_ONNXRUNTIME_DIR"/lib/libonnxruntime* \
+                   "$NVPAIR_ONNXRUNTIME_DIR"/lib/onnxruntime.dll; do
+    [ -e "$candidate" ] || continue
+    cp "$candidate" "$ONNX_OUT/"
+    copied=$((copied + 1))
+  done
+  if [ "$copied" -eq 0 ]; then
+    echo "ERROR: no ONNX Runtime library under $NVPAIR_ONNXRUNTIME_DIR/lib" >&2
+    echo "       Expected libonnxruntime.{dylib,so*} or onnxruntime.dll." >&2
+    exit 1
+  fi
+
+  for asset in decode_len.onnx vocab.txt metadata.json; do
+    if [ ! -f "$NVPAIR_DECODE_MODEL_DIR/$asset" ]; then
+      echo "ERROR: $NVPAIR_DECODE_MODEL_DIR/$asset is missing" >&2
+      exit 1
+    fi
+    cp "$NVPAIR_DECODE_MODEL_DIR/$asset" "$ONNX_OUT/"
+  done
+  echo "  staged $(ls "$ONNX_OUT" | wc -l | tr -d ' ') files in $ONNX_OUT"
 else
   echo "Skipping latency-routing assets (set NVPAIR_ONNXRUNTIME_DIR and NVPAIR_DECODE_MODEL_DIR to include them)"
 fi
