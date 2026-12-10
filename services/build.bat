@@ -202,6 +202,20 @@ REM Beside the binaries it is not one of: nvpair-tui resolves the broker next to
 REM its own executable, and the demo finds this the same way.
 copy /y "%ROOT%..\scripts\inference-dispatcher\inference-dispatcher.exe" "%BIN_OUT%\inference-dispatcher.exe" >nul || goto :fail
 
+REM Latency routing is opt-in, so its native library and model assets are copied
+REM only when both are staged. A bundle built without them still ships a proxy
+REM that runs every default path; the proxy logs that the feature is unavailable.
+if defined NVPAIR_ONNXRUNTIME_DIR if defined NVPAIR_DECODE_MODEL_DIR (
+    echo Staging ONNX Runtime and decode-model assets
+    if not exist "%BIN_OUT%\onnxruntime" mkdir "%BIN_OUT%\onnxruntime"
+    copy /y "%NVPAIR_ONNXRUNTIME_DIR%\lib\onnxruntime.dll" "%BIN_OUT%\onnxruntime\" >nul || goto :fail
+    copy /y "%NVPAIR_DECODE_MODEL_DIR%\decode_len.onnx" "%BIN_OUT%\onnxruntime\" >nul || goto :fail
+    copy /y "%NVPAIR_DECODE_MODEL_DIR%\vocab.txt" "%BIN_OUT%\onnxruntime\" >nul || goto :fail
+    copy /y "%NVPAIR_DECODE_MODEL_DIR%\metadata.json" "%BIN_OUT%\onnxruntime\" >nul || goto :fail
+) else (
+    echo Skipping latency-routing assets ^(set NVPAIR_ONNXRUNTIME_DIR and NVPAIR_DECODE_MODEL_DIR to include them^)
+)
+
 echo.
 echo ========================================
 echo  Build complete (services v%V_SERVICES%)

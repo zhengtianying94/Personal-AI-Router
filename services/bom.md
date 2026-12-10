@@ -13,6 +13,8 @@ Where a library is selected at multiple versions across components (Go MVS picks
 
 The workers are pure Go services with no GUI/native-webview dependencies, so there are no system-package native dependencies to track beyond the Go libraries below. Build tags keep platform-specific packages out of other targets; in particular, `nvpair-node-info` links the purego-backed gopsutil collector only on macOS.
 
+One optional native dependency exists: built with `-tags onnxrt`, `nvpair-proxy` links `libonnxruntime`/`onnxruntime.dll` (ONNX Runtime v1.32.0, MIT) to score decode lengths on the request path. A default build excludes it entirely, so no shipped binary requires the library unless that tag was used; the build scripts copy the library and the model assets only when `NVPAIR_ONNXRUNTIME_DIR` and `NVPAIR_DECODE_MODEL_DIR` are set.
+
 `nvpair-engine-manager` links no third-party library that the other binaries don't already (only `go-winio` for its Windows named-pipe IPC, plus `golang.org/x/sys`, which it uses directly on Windows to resolve the PID owning a listening port when reclaiming an orphaned managed engine).
 
 As of the mDNS dedup, `grandcat/zeroconf`, `miekg/dns`, and `golang.org/x/net` are linked into the mDNS services **through the first-party `nvpair-shared/mdns` (responder) and `nvpair-shared/discovery` (browser) packages** rather than imported directly by each binary; the Used-By lists below reflect the binaries they end up linked into. Advertising uses only `miekg/dns` + `x/net` (a custom responder); browsing additionally uses `zeroconf`.
@@ -28,6 +30,7 @@ As of the mDNS dedup, `grandcat/zeroconf`, `miekg/dns`, and `golang.org/x/net` a
 | `github.com/grandcat/zeroconf` | v1.0.0 | nvpair-proxy, nvpair-node-scanner, nvpair-errors, nvpair-cluster-manager | MIT | [LICENSE](https://github.com/grandcat/zeroconf/blob/master/LICENSE) |
 | `github.com/jaypipes/ghw` | v0.24.0 | nvpair-node-info | Apache-2.0 | [COPYING](https://github.com/jaypipes/ghw/blob/main/COPYING) |
 | `github.com/miekg/dns` | v1.1.55 / v1.1.72 | nvpair-proxy, nvpair-node-scanner, nvpair-errors, nvpair-cluster-manager | BSD-3-Clause | [LICENSE](https://github.com/miekg/dns/blob/master/LICENSE) |
+| `github.com/yalue/onnxruntime_go` | v1.38.0 | nvpair-proxy (only with `-tags onnxrt`) | MIT | [LICENSE](https://github.com/yalue/onnxruntime_go/blob/master/LICENSE) |
 | `github.com/shirou/gopsutil/v4` | v4.26.7 | nvpair-node-info (macOS) | BSD-3-Clause | [LICENSE](https://github.com/shirou/gopsutil/blob/master/LICENSE) |
 | `golang.org/x/net` | v0.58.0 | nvpair-proxy, nvpair-node-scanner, nvpair-errors, nvpair-cluster-manager | BSD-3-Clause | [LICENSE](https://cs.opensource.google/go/x/net/+/master:LICENSE) |
 | `golang.org/x/sys` | v0.47.0 | nvpair-node-info, nvpair-cluster-manager, nvpair-engine-manager | BSD-3-Clause | [LICENSE](https://cs.opensource.google/go/x/sys/+/master:LICENSE) |

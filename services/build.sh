@@ -190,6 +190,21 @@ cp "$ROOT/nvpair-tui/nvpair-tui"                   "$BIN_OUT/nvpair-tui"
 # its own executable, and the demo finds this the same way.
 cp "$DISPATCHER_SRC/inference-dispatcher"          "$BIN_OUT/inference-dispatcher"
 
+# Latency routing is opt-in, so its native library and model assets are copied
+# only when both are staged. A bundle built without them still ships a proxy that
+# runs every default path; the proxy logs that the feature is unavailable.
+if [ -n "${NVPAIR_ONNXRUNTIME_DIR:-}" ] && [ -n "${NVPAIR_DECODE_MODEL_DIR:-}" ]; then
+  echo "Staging ONNX Runtime and decode-model assets"
+  mkdir -p "$BIN_OUT/onnxruntime"
+  cp "$NVPAIR_ONNXRUNTIME_DIR"/lib/libonnxruntime* "$BIN_OUT/onnxruntime/" 2>/dev/null || \
+    cp "$NVPAIR_ONNXRUNTIME_DIR"/lib/onnxruntime.dll "$BIN_OUT/onnxruntime/"
+  cp "$NVPAIR_DECODE_MODEL_DIR/decode_len.onnx"     "$BIN_OUT/onnxruntime/"
+  cp "$NVPAIR_DECODE_MODEL_DIR/vocab.txt"           "$BIN_OUT/onnxruntime/"
+  cp "$NVPAIR_DECODE_MODEL_DIR/metadata.json"       "$BIN_OUT/onnxruntime/"
+else
+  echo "Skipping latency-routing assets (set NVPAIR_ONNXRUNTIME_DIR and NVPAIR_DECODE_MODEL_DIR to include them)"
+fi
+
 echo
 echo "========================================"
 echo " Build complete (services v$V_SERVICES)"
