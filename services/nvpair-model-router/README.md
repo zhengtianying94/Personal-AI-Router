@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Latency prediction
 
 本模块定义节点级排名的一次计算周期。调用方注入南向数据源、排名算法和北向输出。当前交付为独立 Go 包，PAIR 的 Broker 和 Proxy 仍走原有调度路径。
